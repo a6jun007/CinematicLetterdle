@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Cinematic Letterdle — Guess the movie!</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap"
+    rel="stylesheet">
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}?v={% now 'U' %}">
+</head>
+
+<body class="{% block body_class %}glare-bg{% endblock %}">
+
+  <nav>
+    <div class="nav-links">
+      <a href="{% url 'leaderboard' %}" class="hide-mobile">Leaderboard</a>
+      {% if user.is_authenticated %}
+        <a href="#" class="settings" id="settings-link">{{ user.username }}</a>
+        <a href="{% url 'logout' %}" id="nav-logout-btn">Logout</a>
+      {% else %}
+        <a href="#" class="settings" id="settings-link">Login</a>
+      {% endif %}
+    </div>
+  </nav>
+
+  <div class="wrap">
+    {% block content %}{% endblock %}
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal hidden">
+    <div class="modal-content glass-panel" style="max-width: 400px; position: relative;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h2 class="gradient-text" style="font-size: 24px; margin: 0;">{% if user.is_authenticated %}Account{% else %}Account Login{% endif %}</h2>
+            <button class="btn btn-secondary" id="btn-close-settings" style="padding: 8px 12px; font-size: 14px; cursor: pointer;">✕</button>
+        </div>
+
+        <!-- Feedback Alert -->
+        <div id="auth-alert" class="hidden" style="margin-bottom: 15px; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-family: 'Inter', sans-serif; text-align: center; line-height: 1.4;"></div>
+
+        {% if user.is_authenticated %}
+        <!-- User Profile Info -->
+        <div id="user-profile-view" style="text-align: center; padding: 10px 0;">
+            <div style="width: 56px; height: 56px; border-radius: 50%; background: var(--amber); color: var(--pitch-dark); font-weight: 700; font-size: 22px; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px;">
+                {{ user.username|make_list|first|upper }}
+            </div>
+            <div style="font-size: 18px; font-weight: 600; margin-bottom: 4px;">{{ user.username }}</div>
+            <div style="font-size: 13px; color: var(--chalk-dim); margin-bottom: 24px;">{{ user.email|default:"No email set" }}</div>
+            <button class="btn btn-secondary" id="btn-modal-logout" style="width: 100%; border-color: rgba(239, 68, 68, 0.4); color: #f87171;">Log Out</button>
+        </div>
+        {% else %}
+        <!-- Tabs -->
+        <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+            <button class="btn btn-primary" id="tab-login" style="flex: 1;">Login</button>
+            <button class="btn btn-secondary" id="tab-signup" style="flex: 1;">Sign Up</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form">
+            <input type="text" id="login-identifier" class="btn btn-secondary" placeholder="Username / Email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" style="width: 100%; margin-bottom: 12px; text-align: left; cursor: text; text-transform: lowercase; font-family: 'Inter', sans-serif;" required>
+            <input type="password" id="login-password" class="btn btn-secondary" placeholder="Password" autocomplete="current-password" style="width: 100%; margin-bottom: 20px; text-align: left; cursor: text; text-transform: none; font-family: 'Inter', sans-serif;" required>
+            <button type="submit" id="btn-login-submit" class="btn btn-primary" style="width: 100%;">Log In</button>
+        </form>
+
+        <!-- Signup Form -->
+        <form id="signup-form" class="hidden">
+            <input type="text" id="signup-username" class="btn btn-secondary" placeholder="Username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" style="width: 100%; margin-bottom: 12px; text-align: left; cursor: text; text-transform: none; font-family: 'Inter', sans-serif;" required>
+            <input type="email" id="signup-email" class="btn btn-secondary" placeholder="Email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" style="width: 100%; margin-bottom: 12px; text-align: left; cursor: text; text-transform: lowercase; font-family: 'Inter', sans-serif;" required>
+            <input type="password" id="signup-password" class="btn btn-secondary" placeholder="Password (min 6 chars)" autocomplete="new-password" style="width: 100%; margin-bottom: 20px; text-align: left; cursor: text; text-transform: none; font-family: 'Inter', sans-serif;" required minlength="6">
+            <button type="submit" id="btn-signup-submit" class="btn btn-primary" style="width: 100%;">Create Account</button>
+        </form>
+        {% endif %}
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const settingsLink = document.getElementById('settings-link');
+        const settingsModal = document.getElementById('settings-modal');
+        const btnCloseSettings = document.getElementById('btn-close-settings');
+        const authAlert = document.getElementById('auth-alert');
+        
+        const tabLogin = document.getElementById('tab-login');
+        const tabSignup = document.getElementById('tab-signup');
+        const loginForm = document.getElementById('login-form');
+        const signupForm = document.getElementById('signup-form');
+        const signupEmail = document.getElementById('signup-email');
+        const loginIdentifier = document.getElementById('login-identifier');
+        const signupUsername = document.getElementById('signup-username');
+        const signupPassword = document.getElementById('signup-password');
+        const loginPassword = document.getElementById('login-password');
+        const btnLoginSubmit = document.getElementById('btn-login-submit');
+        const btnSignupSubmit = document.getElementById('btn-signup-submit');
+        const btnModalLogout = document.getElementById('btn-modal-logout');
+        const navLogoutBtn = document.getElementById('nav-logout-btn');
+
+        function getCsrfToken() {
+            const meta = document.querySelector('meta[name="csrf-token"]');
+            if (meta && meta.content) return meta.content;
+            const cookie = document.cookie.split('; ').find(row => row.startsWith('csrftoken='));
+            return cookie ? cookie.split('=')[1] : '';
+        }
+
+        function showAuthAlert(msg, type) {
+            if (!authAlert) return;
+            authAlert.textContent = msg;
+            authAlert.classList.remove('hidden');
+            if (type === 'success') {
+                authAlert.style.background = 'rgba(34, 197, 94, 0.2)';
+                authAlert.style.color = '#4ade80';
+                authAlert.style.border = '1px solid rgba(34, 197, 94, 0.4)';
+            } else {
+                authAlert.style.background = 'rgba(239, 68, 68, 0.2)';
+                authAlert.style.color = '#f87171';
+                authAlert.style.border = '1px solid rgba(239, 68, 68, 0.4)';
+            }
+        }
+
+        function hideAuthAlert() {
+            if (authAlert) {
+                authAlert.classList.add('hidden');
+                authAlert.textContent = '';
+            }
+        }
+
+        // Ensure email input is always converted to small letters (lowercase)
+        if (signupEmail) {
+            signupEmail.addEventListener('input', (e) => {
+                e.target.value = e.target.value.toLowerCase();
+            });
+            signupEmail.addEventListener('blur', (e) => {
+                e.target.value = e.target.value.trim().toLowerCase();
+            });
+        }
+
+        // Ensure login email/username input is in small letters (lowercase)
+        if (loginIdentifier) {
+            loginIdentifier.addEventListener('input', (e) => {
+                e.target.value = e.target.value.toLowerCase();
+            });
+            loginIdentifier.addEventListener('blur', (e) => {
+                e.target.value = e.target.value.trim().toLowerCase();
+            });
+        }
+
+        // Global safeguard for any current or future email inputs
+        document.addEventListener('input', (e) => {
+            if (e.target && e.target.type === 'email') {
+                e.target.value = e.target.value.toLowerCase();
+            }
+        });
+
+        if (settingsLink && settingsModal) {
+            settingsLink.addEventListener('click', (e) => {
+                e.preventDefault();
+                hideAuthAlert();
+                settingsModal.classList.remove('hidden');
+            });
+        }
+
+        if (btnCloseSettings && settingsModal) {
+            btnCloseSettings.addEventListener('click', () => {
+                hideAuthAlert();
+                settingsModal.classList.add('hidden');
+            });
+        }
+
+        if (settingsModal) {
+            settingsModal.addEventListener('click', (e) => {
+                if (e.target === settingsModal) {
+                    hideAuthAlert();
+                    settingsModal.classList.add('hidden');
+                }
+            });
+        }
+
+        if (tabLogin && tabSignup && loginForm && signupForm) {
+            tabLogin.addEventListener('click', () => {
+                hideAuthAlert();
+                tabLogin.className = 'btn btn-primary';
+                tabSignup.className = 'btn btn-secondary';
+                loginForm.classList.remove('hidden');
+                signupForm.classList.add('hidden');
+            });
+
+            tabSignup.addEventListener('click', () => {
+                hideAuthAlert();
+                tabSignup.className = 'btn btn-primary';
+                tabLogin.className = 'btn btn-secondary';
+                signupForm.classList.remove('hidden');
+                loginForm.classList.add('hidden');
+            });
+        }
+
+        // Login Handler
+        async function handleLogin(e) {
+            if (e) e.preventDefault();
+            if (!loginIdentifier || !loginPassword) return;
+
+            const identifier = loginIdentifier.value.trim();
+            const password = loginPassword.value;
+
+            if (!identifier || !password) {
+                showAuthAlert('Please enter both username/email and password.', 'error');
+                return;
+            }
+
+            const origText = btnLoginSubmit ? btnLoginSubmit.textContent : 'Log In';
+            if (btnLoginSubmit) {
+                btnLoginSubmit.disabled = true;
+                btnLoginSubmit.textContent = 'Logging in...';
+            }
+            hideAuthAlert();
+
+            try {
+                const res = await fetch('/login/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCsrfToken(),
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify({ identifier, password })
+                });
+
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    sessionStorage.setItem('cinematic_name', data.username);
+                    showAuthAlert(`Welcome back, ${data.username}!`, 'success');
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 500);
+                } else {
+                    showAuthAlert(data.error || 'Failed to log in.', 'error');
+                    if (btnLoginSubmit) {
+                        btnLoginSubmit.disabled = false;
+                        btnLoginSubmit.textContent = origText;
+                    }
+                }
+            } catch (err) {
+                showAuthAlert('An unexpected error occurred. Please try again.', 'error');
+                if (btnLoginSubmit) {
+                    btnLoginSubmit.disabled = false;
+                    btnLoginSubmit.textContent = origText;
+                }
+            }
+        }
+
+        // Signup Handler
+        async function handleSignup(e) {
+            if (e) e.preventDefault();
+            if (!signupUsername || !signupEmail || !signupPassword) return;
+
+            const username = signupUsername.value.trim();
+            const email = signupEmail.value.trim().toLowerCase();
+            const password = signupPassword.value;
+
+            if (!username || !email || !password) {
+                showAuthAlert('Please fill in all fields.', 'error');
+                return;
+            }
+
+            if (password.length < 6) {
+                showAuthAlert('Password must be at least 6 characters long.', 'error');
+                return;
+            }
+
+            const origText = btnSignupSubmit ? btnSignupSubmit.textContent : 'Create Account';
+            if (btnSignupSubmit) {
+                btnSignupSubmit.disabled = true;
+                btnSignupSubmit.textContent = 'Creating account...';
+            }
+            hideAuthAlert();
+
+            try {
+                const res = await fetch('/signup/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCsrfToken(),
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify({ username, email, password })
+                });
+
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    sessionStorage.setItem('cinematic_name', data.username);
+                    showAuthAlert(`Account created! Welcome, ${data.username}!`, 'success');
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 500);
+                } else {
+                    showAuthAlert(data.error || 'Failed to sign up.', 'error');
+                    if (btnSignupSubmit) {
+                        btnSignupSubmit.disabled = false;
+                        btnSignupSubmit.textContent = origText;
+                    }
+                }
+            } catch (err) {
+                showAuthAlert('An unexpected error occurred. Please try again.', 'error');
+                if (btnSignupSubmit) {
+                    btnSignupSubmit.disabled = false;
+                    btnSignupSubmit.textContent = origText;
+                }
+            }
+        }
+
+        // Logout Handler
+        async function handleLogout(e) {
+            if (e) e.preventDefault();
+            sessionStorage.removeItem('cinematic_name');
+            try {
+                await fetch('/logout/', {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': getCsrfToken(),
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+            } catch (err) {}
+            window.location.reload();
+        }
+
+        if (loginForm) {
+            loginForm.addEventListener('submit', handleLogin);
+        }
+        if (signupForm) {
+            signupForm.addEventListener('submit', handleSignup);
+        }
+        if (btnModalLogout) {
+            btnModalLogout.addEventListener('click', handleLogout);
+        }
+        if (navLogoutBtn) {
+            navLogoutBtn.addEventListener('click', handleLogout);
+        }
+    });
+  </script>
+
+  {% block scripts %}{% endblock %}
+</body>
+
+</html>

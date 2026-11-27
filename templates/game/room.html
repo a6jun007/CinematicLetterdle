@@ -1,0 +1,23 @@
+{% extends 'game/base.html' %}
+{% load static %}
+
+{% block body_class %}multiplayer-page{% endblock %}
+
+{% block content %}
+<div class="game-panel" id="game-container">
+    <div class="game-loading">
+        <div class="loading-indicator"></div>
+        <h2 class="gradient-text">Connecting to game server</h2>
+        <p>Please wait while we prepare your game...</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const roomCode = "{{ room_code|escapejs }}";
+    const authUsername = "{{ user.username|default:''|escapejs }}";
+</script>
+
+<script src="{% static 'js/game.js' %}?v={% now 'U' %}"></script>
+{% endblock %}

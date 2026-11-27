@@ -1,0 +1,43 @@
+{% extends 'game/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="eyebrow"><span class="dot"></span>HALL OF FAME</div>
+<h1 style="margin-bottom: 2rem;">Global <br><span>Leaderboard</span></h1>
+
+<div class="glass-panel" style="max-width: 650px; margin: 0 auto; text-align: left;">
+    {% if scores %}
+        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255, 255, 255, 0.15); padding-bottom: 12px; margin-bottom: 12px; font-weight: bold; color: var(--amber); font-family: 'Space Mono', monospace; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;">
+            <div style="flex: 1;">Rank</div>
+            <div style="flex: 3;">Player</div>
+            <div style="flex: 2; text-align: center;">Mode</div>
+            <div style="flex: 1.2; text-align: right;">Score</div>
+        </div>
+        {% for entry in scores %}
+            <div style="display: flex; justify-content: space-between; padding: 12px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-family: 'Space Mono', monospace; align-items: center; {% if entry.is_current_user %}background: rgba(201, 162, 39, 0.1); border-radius: 8px; border: 1px solid rgba(201, 162, 39, 0.35); margin: 4px 0;{% endif %}">
+                <div style="flex: 1; color: var(--amber); font-weight: bold;">
+                    {% if forloop.counter == 1 %}🥇 #1
+                    {% elif forloop.counter == 2 %}🥈 #2
+                    {% elif forloop.counter == 3 %}🥉 #3
+                    {% else %}#{{ forloop.counter }}
+                    {% endif %}
+                </div>
+                <div style="flex: 3; font-weight: 600; color: var(--chalk); display: flex; align-items: center; gap: 8px;">
+                    <span style="letter-spacing: 0.02em;">{{ entry.username }}</span>
+                    {% if entry.is_current_user %}
+                    <span style="font-size: 9px; background: var(--amber); color: #0F0F0F; padding: 2px 6px; border-radius: 4px; font-weight: 800; letter-spacing: 0.05em;">YOU</span>
+                    {% endif %}
+                </div>
+                <div style="flex: 2; text-align: center; color: var(--chalk-dim); opacity: 0.8; font-size: 13px;">{{ entry.mode|title }}</div>
+                <div style="flex: 1.2; text-align: right; font-weight: bold; color: var(--amber); font-size: 15px;">{{ entry.score }}</div>
+            </div>
+        {% endfor %}
+    {% else %}
+        <p style="text-align: center; color: rgba(255, 255, 255, 0.5); padding: 40px 0; font-family: 'Inter', sans-serif;">No scores recorded yet.<br>Be the first to claim the top spot!</p>
+    {% endif %}
+</div>
+
+<div class="actions" style="margin-top: 30px;">
+    <a href="{% url 'lobby' %}" class="btn btn-secondary" style="text-decoration: none; display: inline-block;">Back to Home</a>
+</div>
+{% endblock %}

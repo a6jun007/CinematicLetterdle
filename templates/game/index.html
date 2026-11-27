@@ -1,0 +1,384 @@
+{% extends 'game/base.html' %}
+{% load static %}
+
+{% block content %}
+<div>
+    <img src="{% static 'images/logoo.png' %}" class="logoo">
+</div>
+<div class="eyebrow"><span class="dot"></span>TEST YOUR CINEMA KNOWLEDGE</div>
+<h1>Guess the Movie.<br>Every mistake <span>earns you a clue</span>.</h1>
+<p class="sub">Progressive hints will guide you. From release year to plot synopsis, can you guess the title before
+    making 3 mistakes?</p>
+
+
+
+<div class="actions">
+    <button class="btn btn-primary" id="btn-play-now">Play now</button>
+    <div class="btn-row">
+        <button class="btn btn-secondary btn-new" id="btn-free">Free mode</button>
+        <button class="btn btn-secondary" id="btn-friends">With friends</button>
+    </div>
+    <div class="join-room-container" style="display: flex; gap: 10px; margin-top: 15px; width: 100%;">
+        <input type="text" id="room-code-input" class="btn btn-secondary" placeholder="Enter Room Code" style="flex: 1; text-transform: uppercase; text-align: center; cursor: text;" maxlength="6">
+        <button class="btn btn-primary" id="btn-join-room">Join</button>
+    </div>
+    <div id="friends-options" class="friends-popout">
+        <button class="btn btn-secondary" id="btn-friends-2">2 Players</button>
+        <div class="popout-dropdown-wrapper">
+            <button class="btn btn-secondary" id="btn-friends-4">4 Players</button>
+            <div id="options-4" class="popout-dropdown">
+                <button class="btn btn-secondary" id="btn-4-ffa">Individual</button>
+                <button class="btn btn-secondary" id="btn-4-teams">Team (2v2)</button>
+            </div>
+        </div>
+        <div class="popout-dropdown-wrapper">
+            <button class="btn btn-secondary" id="btn-friends-6">6 Players</button>
+            <div id="options-6" class="popout-dropdown">
+                <button class="btn btn-secondary" id="btn-6-ffa">Individual</button>
+                <button class="btn btn-secondary" id="btn-6-teams">Team (3v3)</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Free Mode Setup Modal -->
+<div id="free-modal" class="modal hidden">
+    <div class="modal-content glass-panel free-modal-content">
+        <div class="modal-header-row">
+            <div>
+                <h2 class="gradient-text modal-title">Free Mode Setup</h2>
+                <p class="modal-subtitle">Customize your movie challenge filters</p>
+            </div>
+            <button class="modal-close-btn" id="btn-close-free-modal" aria-label="Close modal">✕</button>
+        </div>
+
+        <form id="free-mode-form" onsubmit="event.preventDefault();">
+            <!-- Player Name -->
+            <div class="form-group">
+                <label for="free-player-name" class="form-label">
+                    <span>👤</span> Player Name
+                </label>
+                <input type="text" id="free-player-name" class="form-input" 
+                       placeholder="Enter your name" 
+                       value="{% if user.is_authenticated %}{{ user.username }}{% endif %}" 
+                       maxlength="20">
+            </div>
+
+            <!-- Language Selection -->
+            <div class="form-group">
+                <label for="free-lang-select" class="form-label">
+                    <span>🌐</span> Language
+                </label>
+                <div class="custom-select-wrapper">
+                    <select id="free-lang-select" class="form-input custom-select">
+                        <option value="en">English (Hollywood & Global)</option>
+                        <option value="hi">Hindi (Bollywood)</option>
+                        <option value="ml">Malayalam (Mollywood)</option>
+                        <option value="ta">Tamil (Kollywood)</option>
+                        <option value="te">Telugu (Tollywood)</option>
+                        <option value="es">Spanish (Español)</option>
+                        <option value="ko">Korean (한국어)</option>
+                        <option value="ja">Japanese (日本語)</option>
+                        <option value="all">All Languages (Global)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Difficulty Selection -->
+            <div class="form-group">
+                <label class="form-label">
+                    <span>🎯</span> Difficulty
+                </label>
+                <div class="segmented-control" id="diff-selector">
+                    <button type="button" class="segment-btn" data-diff="easy">
+                        <span class="segment-title">Easy</span>
+                        <span class="segment-desc">Blockbusters & Hits</span>
+                    </button>
+                    <button type="button" class="segment-btn active" data-diff="medium">
+                        <span class="segment-title">Medium</span>
+                        <span class="segment-desc">Acclaimed Cinema</span>
+                    </button>
+                    <button type="button" class="segment-btn" data-diff="hard">
+                        <span class="segment-title">Hard</span>
+                        <span class="segment-desc">Deep Cuts & Indies</span>
+                    </button>
+                </div>
+                <input type="hidden" id="free-difficulty-val" value="medium">
+            </div>
+
+            <!-- Year Range Selection -->
+            <div class="form-group">
+                <label class="form-label">
+                    <span>📅</span> Release Year / Era
+                </label>
+                <div class="preset-chips" id="year-preset-chips">
+                    <button type="button" class="preset-chip active" data-from="" data-to="">All Time</button>
+                    <button type="button" class="preset-chip" data-from="2020" data-to="2026">2020s</button>
+                    <button type="button" class="preset-chip" data-from="2010" data-to="2019">2010s</button>
+                    <button type="button" class="preset-chip" data-from="2000" data-to="2009">2000s</button>
+                    <button type="button" class="preset-chip" data-from="1990" data-to="1999">1990s</button>
+                    <button type="button" class="preset-chip" data-from="1980" data-to="1989">1980s</button>
+                    <button type="button" class="preset-chip" data-from="1970" data-to="1979">1970s</button>
+                    <button type="button" class="preset-chip" data-from="1920" data-to="1969">Classics (&lt;1970)</button>
+                    <button type="button" class="preset-chip" id="chip-custom-year">Custom</button>
+                </div>
+                <div class="year-inputs-row">
+                    <div class="year-input-box">
+                        <span class="year-input-prefix">From</span>
+                        <input type="number" id="free-year-from" class="year-num-input" placeholder="e.g. 1990" min="1920" max="2026">
+                    </div>
+                    <span class="year-separator">—</span>
+                    <div class="year-input-box">
+                        <span class="year-input-prefix">To</span>
+                        <input type="number" id="free-year-to" class="year-num-input" placeholder="e.g. 1999" min="1920" max="2026">
+                    </div>
+                </div>
+                <div style="font-size: 11px; color: var(--chalk-dim); margin-top: 6px; opacity: 0.75; font-family: 'Inter', sans-serif;">
+                    Select an era preset above, set a range, or enter a single year in 'From' (e.g. 1994).
+                </div>
+            </div>
+
+            <!-- Genre Selection -->
+            <div class="form-group">
+                <label for="free-genre-select" class="form-label">
+                    <span>🎬</span> Genre <span class="label-sub">(Optional)</span>
+                </label>
+                <div class="custom-select-wrapper">
+                    <select id="free-genre-select" class="form-input custom-select">
+                        <option value="">Any Genre (All)</option>
+                        <option value="28">Action</option>
+                        <option value="12">Adventure</option>
+                        <option value="16">Animation</option>
+                        <option value="35">Comedy</option>
+                        <option value="80">Crime</option>
+                        <option value="18">Drama</option>
+                        <option value="14">Fantasy</option>
+                        <option value="27">Horror</option>
+                        <option value="9648">Mystery</option>
+                        <option value="10749">Romance</option>
+                        <option value="878">Sci-Fi / Science Fiction</option>
+                        <option value="53">Thriller</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Modal Action Buttons -->
+            <div class="btn-row modal-action-row">
+                <button type="button" class="btn btn-secondary" id="btn-cancel-free" style="flex: 1;">Cancel</button>
+                <button type="button" class="btn btn-primary" id="btn-start-free" style="flex: 2;">
+                    <span>Play Free Mode</span>
+                    <span class="play-arrow">▶</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Difficulty Selection Modal (for Play Now button) -->
+<div id="difficulty-modal" class="modal hidden">
+    <div class="modal-content glass-panel" style="max-width: 350px;">
+        <h2 class="gradient-text" style="font-size: 24px; margin-bottom: 20px;">Select Difficulty</h2>
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;">
+            <button class="btn btn-secondary" id="btn-diff-easy">Easy</button>
+            <button class="btn btn-primary" id="btn-diff-medium">Medium</button>
+            <button class="btn btn-secondary" id="btn-diff-hard">Hard</button>
+        </div>
+        <button class="btn btn-secondary" id="btn-cancel-difficulty" style="width: 100%;">Cancel</button>
+    </div>
+</div>
+<br>
+<br>
+
+<script>
+    function generateRoomCode() {
+        return Math.random().toString(36).substring(2, 8).toUpperCase();
+    }
+
+    document.getElementById('btn-play-now').addEventListener('click', () => {
+        document.getElementById('difficulty-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-cancel-difficulty').addEventListener('click', () => {
+        document.getElementById('difficulty-modal').classList.add('hidden');
+    });
+
+    const startWithDifficulty = (diff) => {
+        window.location.href = `/room/${generateRoomCode()}/?mode=single&difficulty=${diff}`;
+    };
+
+    document.getElementById('btn-diff-easy').addEventListener('click', () => startWithDifficulty('easy'));
+    document.getElementById('btn-diff-medium').addEventListener('click', () => startWithDifficulty('medium'));
+    document.getElementById('btn-diff-hard').addEventListener('click', () => startWithDifficulty('hard'));
+
+    document.getElementById('btn-friends').addEventListener('click', () => {
+        document.getElementById('friends-options').classList.toggle('visible');
+    });
+
+    const startWithFriends = (players) => {
+        window.location.href = `/room/${generateRoomCode()}/?mode=versus&max_players=${players}`;
+    };
+
+    document.getElementById('btn-friends-2').addEventListener('click', () => startWithFriends(2));
+
+    document.getElementById('btn-friends-4').addEventListener('click', () => {
+        document.getElementById('options-4').classList.toggle('visible');
+        document.getElementById('btn-friends-4').classList.toggle('active');
+        document.getElementById('options-6').classList.remove('visible');
+        document.getElementById('btn-friends-6').classList.remove('active');
+    });
+
+    document.getElementById('btn-friends-6').addEventListener('click', () => {
+        document.getElementById('options-6').classList.toggle('visible');
+        document.getElementById('btn-friends-6').classList.toggle('active');
+        document.getElementById('options-4').classList.remove('visible');
+        document.getElementById('btn-friends-4').classList.remove('active');
+    });
+
+    document.getElementById('btn-4-teams').addEventListener('click', () => {
+        window.location.href = `/room/${generateRoomCode()}/?mode=coop&max_players=4&coop_type=teams`;
+    });
+    document.getElementById('btn-4-ffa').addEventListener('click', () => {
+        window.location.href = `/room/${generateRoomCode()}/?mode=versus&max_players=4`;
+    });
+    document.getElementById('btn-6-teams').addEventListener('click', () => {
+        window.location.href = `/room/${generateRoomCode()}/?mode=coop&max_players=6&coop_type=teams`;
+    });
+    document.getElementById('btn-6-ffa').addEventListener('click', () => {
+        window.location.href = `/room/${generateRoomCode()}/?mode=versus&max_players=6`;
+    });
+
+    // Free Mode Modal Handlers
+    const freeModal = document.getElementById('free-modal');
+    const openFreeModal = () => {
+        const pInput = document.getElementById('free-player-name');
+        if (pInput && !pInput.value) {
+            const saved = sessionStorage.getItem('cinematic_name');
+            if (saved) pInput.value = saved;
+        }
+        freeModal.classList.remove('hidden');
+    };
+    const closeFreeModal = () => freeModal.classList.add('hidden');
+
+    document.getElementById('btn-free').addEventListener('click', openFreeModal);
+    document.getElementById('btn-cancel-free').addEventListener('click', closeFreeModal);
+    document.getElementById('btn-close-free-modal').addEventListener('click', closeFreeModal);
+
+    // Free Mode: Difficulty Selector
+    const diffButtons = document.querySelectorAll('#diff-selector .segment-btn');
+    const diffHiddenInput = document.getElementById('free-difficulty-val');
+    diffButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+            diffButtons.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            diffHiddenInput.value = btn.dataset.diff;
+        });
+    });
+
+    // Free Mode: Year Preset Chips & Inputs
+    const presetChips = document.querySelectorAll('#year-preset-chips .preset-chip');
+    const yearFromInput = document.getElementById('free-year-from');
+    const yearToInput = document.getElementById('free-year-to');
+    const customChip = document.getElementById('chip-custom-year');
+
+    presetChips.forEach(chip => {
+        chip.addEventListener('click', () => {
+            presetChips.forEach(c => c.classList.remove('active'));
+            chip.classList.add('active');
+            if (chip.id === 'chip-custom-year') {
+                yearFromInput.focus();
+            } else {
+                yearFromInput.value = chip.dataset.from || '';
+                yearToInput.value = chip.dataset.to || '';
+            }
+        });
+    });
+
+    const handleManualYearChange = () => {
+        const fromVal = yearFromInput.value.trim();
+        const toVal = yearToInput.value.trim();
+        let matched = false;
+        presetChips.forEach(chip => {
+            if (chip.id !== 'chip-custom-year') {
+                const cFrom = chip.dataset.from || '';
+                const cTo = chip.dataset.to || '';
+                if (cFrom === fromVal && cTo === toVal) {
+                    chip.classList.add('active');
+                    matched = true;
+                } else {
+                    chip.classList.remove('active');
+                }
+            }
+        });
+        if (!matched) {
+            presetChips.forEach(c => c.classList.remove('active'));
+            customChip.classList.add('active');
+        }
+    };
+
+    yearFromInput.addEventListener('input', handleManualYearChange);
+    yearToInput.addEventListener('input', handleManualYearChange);
+
+    // Free Mode: Start Game
+    document.getElementById('btn-start-free').addEventListener('click', () => {
+        const lang = document.getElementById('free-lang-select').value;
+        const diff = diffHiddenInput.value || 'medium';
+        let yFrom = yearFromInput.value.trim();
+        let yTo = yearToInput.value.trim();
+        const genre = document.getElementById('free-genre-select').value;
+
+        // If only one year is entered, treat as that specific single year
+        if (yFrom && !yTo) {
+            yTo = yFrom;
+        } else if (!yFrom && yTo) {
+            yFrom = yTo;
+        }
+
+        // Auto-correct if user inverted from/to years
+        if (yFrom && yTo && parseInt(yFrom) > parseInt(yTo)) {
+            const temp = yFrom;
+            yFrom = yTo;
+            yTo = temp;
+        }
+
+        const params = new URLSearchParams({
+            mode: 'single',
+            difficulty: diff,
+            lang: lang
+        });
+
+        const playerNameInput = document.getElementById('free-player-name');
+        const playerName = playerNameInput ? playerNameInput.value.trim() : '';
+        if (playerName) {
+            params.set('username', playerName);
+            sessionStorage.setItem('cinematic_name', playerName);
+        }
+
+        if (yFrom) params.set('year_from', yFrom);
+        if (yTo) params.set('year_to', yTo);
+        if (genre) params.set('genre', genre);
+
+        window.location.href = `/room/${generateRoomCode()}/?${params.toString()}`;
+    });
+
+    document.getElementById('btn-join-room').addEventListener('click', () => {
+        const code = document.getElementById('room-code-input').value.trim().toUpperCase();
+        if (code) {
+            window.location.href = `/room/${code}/`;
+        }
+    });
+</script>
+
+<div class="stats">
+    <div><b>8</b> languages</div>
+    <div><b>10,000+</b> movies</div>
+    <div><b>Unlimited</b> fun</div>
+</div>
+
+<div class="foot-links">
+    <a href="#">How to play</a>
+    <a href="#">About</a>
+    <a href="#">FAQ</a>
+    <a href="#">Terms</a>
+    <a href="#">Privacy</a>
+</div>
+{% endblock %}
