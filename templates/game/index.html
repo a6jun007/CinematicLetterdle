@@ -53,16 +53,6 @@
         </div>
 
         <form id="free-mode-form" onsubmit="event.preventDefault();">
-            <!-- Player Name -->
-            <div class="form-group">
-                <label for="free-player-name" class="form-label">
-                    <span>👤</span> Player Name
-                </label>
-                <input type="text" id="free-player-name" class="form-input" 
-                       placeholder="Enter your name" 
-                       value="{% if user.is_authenticated %}{{ user.username }}{% endif %}" 
-                       maxlength="20">
-            </div>
 
             <!-- Language Selection -->
             <div class="form-group">
@@ -190,8 +180,12 @@
 <br>
 
 <script>
+    // Unpredictable 6-character room code (crypto RNG, no look-alike characters)
     function generateRoomCode() {
-        return Math.random().toString(36).substring(2, 8).toUpperCase();
+        const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        const bytes = new Uint8Array(6);
+        crypto.getRandomValues(bytes);
+        return Array.from(bytes, b => alphabet[b % alphabet.length]).join('');
     }
 
     document.getElementById('btn-play-now').addEventListener('click', () => {
@@ -361,9 +355,14 @@
     });
 
     document.getElementById('btn-join-room').addEventListener('click', () => {
-        const code = document.getElementById('room-code-input').value.trim().toUpperCase();
-        if (code) {
-            window.location.href = `/room/${code}/`;
+        const input = document.getElementById('room-code-input');
+        const code = input.value.trim().toUpperCase();
+        if (/^[A-Z0-9]{4,12}$/.test(code)) {
+            window.location.href = `/room/${encodeURIComponent(code)}/?join=1`;
+        } else {
+            input.value = '';
+            input.placeholder = 'Invalid code';
+            input.style.borderColor = '#f87171';
         }
     });
 </script>

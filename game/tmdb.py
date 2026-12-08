@@ -1,4 +1,5 @@
 import urllib.request
+import urllib.parse
 import json
 import random
 import re
@@ -149,19 +150,25 @@ def fetch_random_movie(lang='en', difficulty='medium', year_from='', year_to='',
         return _MOVIE_CACHE[cache_key].pop()
 
     try:
-        base_url = f"https://api.tmdb.org/3/discover/movie?api_key={api_key}&sort_by=popularity.desc"
+        query = {
+            'api_key': api_key,
+            'sort_by': 'popularity.desc',
+        }
 
         if lang and lang != 'all':
-            base_url += f"&with_original_language={lang}"
+            query['with_original_language'] = lang
 
         if y_from_str and y_to_str:
             if y_from_str == y_to_str:
-                base_url += f"&primary_release_year={y_from_str}"
+                query['primary_release_year'] = y_from_str
             else:
-                base_url += f"&primary_release_date.gte={y_from_str}-01-01&primary_release_date.lte={y_to_str}-12-31"
+                query['primary_release_date.gte'] = f"{y_from_str}-01-01"
+                query['primary_release_date.lte'] = f"{y_to_str}-12-31"
 
         if genre and str(genre).strip():
-            base_url += f"&with_genres={str(genre).strip()}"
+            query['with_genres'] = str(genre).strip()
+
+        base_url = "https://api.tmdb.org/3/discover/movie?" + urllib.parse.urlencode(query)
 
         # Choose page directly in 1 request to avoid redundant roundtrips
         chosen_page = random.randint(1, 2) if (not y_from_str and difficulty != 'hard') else 1
@@ -183,6 +190,10 @@ def fetch_random_movie(lang='en', difficulty='medium', year_from='', year_to='',
                     continue
 
             raw_title = candidate.get('title') or candidate.get('original_title') or ''
+            # The keyboard only has A-Z, so titles with digits (e.g. "Se7en")
+            # can't be guessed fairly; skip them.
+            if re.search(r'\d', raw_title):
+                continue
             clean_title = clean_movie_title(raw_title)
 
             if len(re.sub(r'[^A-Z]', '', clean_title)) < 2:
@@ -211,6 +222,7 @@ def fetch_random_movie(lang='en', difficulty='medium', year_from='', year_to='',
                 'director': 'Unknown',
                 'cast': 'Cast details unavailable',
                 'plot': plot,
+                'tagline': '',
                 'poster': poster_url
             }
             parsed_movies.append(movie_obj)
@@ -221,7 +233,10 @@ def fetch_random_movie(lang='en', difficulty='medium', year_from='', year_to='',
         # Pick primary movie and fetch its credits
         primary_movie = parsed_movies.pop(0)
         try:
-            details_url = f"https://api.tmdb.org/3/movie/{primary_movie['id']}?api_key={api_key}&language=en-US&append_to_response=credits"
+            details_url = (
+                f"https://api.tmdb.org/3/movie/{int(primary_movie['id'])}?"
+                + urllib.parse.urlencode({'api_key': api_key, 'language': 'en-US', 'append_to_response': 'credits'})
+            )
             details = _fetch_json(details_url, timeout=2.5)
             credits = details.get('credits', {})
             cast_list = credits.get('cast', [])[:3]
@@ -231,6 +246,12 @@ def fetch_random_movie(lang='en', difficulty='medium', year_from='', year_to='',
             directors = [c['name'] for c in crew_list if c['job'] == 'Director']
             if directors:
                 primary_movie['director'] = ", ".join(directors)
+            tagline = (details.get('tagline') or '').strip()
+            if tagline:
+                # Blank out the title if the tagline gives it away.
+                if primary_movie['raw_title']:
+                    tagline = re.sub(re.escape(primary_movie['raw_title']), '[MOVIE]', tagline, flags=re.IGNORECASE)
+                primary_movie['tagline'] = tagline
             if details.get('overview'):
                 plot_text = details.get('overview')
                 if primary_movie['raw_title']:
@@ -246,7 +267,7 @@ def fetch_random_movie(lang='en', difficulty='medium', year_from='', year_to='',
         return primary_movie
 
     except Exception as e:
-        print(f"Error fetching TMDB: {e}")
+        print(f"Error fetching TMDB: {type(e).__name__}")
         return get_era_fallback(lang=lang, year_from=y_from_str, year_to=y_to_str)
 
 

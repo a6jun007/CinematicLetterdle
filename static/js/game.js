@@ -10,10 +10,13 @@ let difficulty = 'medium';
 let yearFrom = '';
 let yearTo = '';
 let genre = '';
+let joinOnly = false;      // opened from an invite link / Join button
+let fatalError = false;    // e.g. room not found: don't auto-reconnect
 let playerName = (typeof authUsername !== 'undefined' && authUsername) ? authUsername : (sessionStorage.getItem('cinematic_name') || '');
 let pid = sessionStorage.getItem('cinematic_pid');
 if (!pid) {
-    pid = 'player_' + Math.random().toString(36).substr(2, 9);
+    // Unpredictable id: it acts as the player's seat key for this room
+    pid = 'player_' + Array.from(crypto.getRandomValues(new Uint8Array(9)), b => (b % 36).toString(36)).join('');
     sessionStorage.setItem('cinematic_pid', pid);
 }
 
@@ -27,6 +30,7 @@ function initGame() {
     if (params.has('year_from')) yearFrom = params.get('year_from').trim();
     if (params.has('year_to')) yearTo = params.get('year_to').trim();
     if (params.has('genre')) genre = params.get('genre').trim();
+    if (params.get('join') === '1') joinOnly = true;
     if (params.has('username')) {
         const urlUser = params.get('username').trim();
         if (urlUser) playerName = urlUser;
@@ -78,6 +82,9 @@ function initWebSocket() {
     if (playerName) {
         queryParams.username = playerName;
     }
+    if (joinOnly) {
+        queryParams.join = '1';
+    }
     const query = new URLSearchParams(queryParams).toString();
     const wsUrl = `${protocol}//${window.location.host}/ws/game/${roomCode}/?${query}`;
     
@@ -97,11 +104,17 @@ function initWebSocket() {
     ws.onmessage = (e) => {
         try {
             const data = JSON.parse(e.data);
+            if (data.type === 'error') {
+                const titles = {room_full: 'Room is full', rate_limited: 'Slow down', too_many_connections: 'Too many connections', server_busy: 'Server busy', bad_request: 'Invalid request'};
+                showRoomError(data.message, titles[data.code]);
+                return;
+            }
             if (data.type === 'init' || data.type === 'update') {
                 if (data.html) {
                     const container = document.getElementById('game-container');
                     if (container) {
                         container.innerHTML = data.html;
+                        refreshLobbyShare();
                     }
                     
                     // Maintain cursor position if they are typing
@@ -136,6 +149,7 @@ function initWebSocket() {
 
     ws.onclose = (e) => {
         console.warn("WebSocket closed:", e);
+        if (fatalError) return;
         const container = document.getElementById('game-container');
         if (container && container.querySelector('.game-loading')) {
             showConnectionError();
@@ -155,6 +169,28 @@ function initWebSocket() {
             showConnectionError();
         }
     }, 6000);
+}
+
+function showRoomError(message, title_) {
+    fatalError = true;
+    const container = document.getElementById('game-container');
+    if (!container) return;
+    container.innerHTML = '';
+    const box = document.createElement('div');
+    box.className = 'game-loading';
+    const title = document.createElement('h2');
+    title.className = 'gradient-text';
+    title.textContent = title_ || 'Room not found';
+    const text = document.createElement('p');
+    text.style.cssText = 'margin: 6px 0 16px; color: var(--muted); font-size: 14px;';
+    text.textContent = message || "This room doesn't exist.";
+    const link = document.createElement('a');
+    link.href = '/';
+    link.className = 'btn btn-primary';
+    link.style.cssText = 'padding: 10px 24px; font-size: 14px;';
+    link.textContent = 'Back to Home';
+    box.append(title, text, link);
+    container.appendChild(box);
 }
 
 function showConnectionError() {
@@ -191,6 +227,58 @@ function initKeyboard() {
 window.sendGuess = function(letter) {
     if(ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ action: 'guess', letter: letter }));
+    }
+};
+
+// ---- Lobby: room code + invite link ----
+function inviteLink() {
+    return `${window.location.origin}/room/${encodeURIComponent(roomCode)}/?join=1`;
+}
+
+// Runs after every re-render of the game HTML (the lobby is part of it).
+function refreshLobbyShare() {
+    const linkEl = document.getElementById('lobby-invite-link');
+    if (linkEl) linkEl.textContent = inviteLink();
+    const warn = document.getElementById('lobby-localhost-warning');
+    if (warn) {
+        const h = window.location.hostname;
+        warn.classList.toggle('hidden', !(h === 'localhost' || h === '127.0.0.1' || h === '[::1]'));
+    }
+}
+
+function copyText(text, btn) {
+    const done = () => {
+        if (!btn) return;
+        const old = btn.dataset.label || btn.textContent;
+        btn.dataset.label = old;
+        btn.textContent = 'Copied!';
+        setTimeout(() => { if (btn.isConnected) btn.textContent = old; }, 1500);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+    } else {
+        fallbackCopy(text, done);
+    }
+}
+
+function fallbackCopy(text, done) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); done(); } catch (err) { window.prompt('Copy this:', text); }
+    document.body.removeChild(ta);
+}
+
+window.copyRoomCode = function(btn) { copyText(roomCode, btn); };
+window.copyInviteLink = function(btn) { copyText(inviteLink(), btn); };
+
+// Spend points to reveal one hidden letter (server decides which and validates)
+window.revealHint = function() {
+    if(ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ action: 'reveal_hint' }));
     }
 };
 

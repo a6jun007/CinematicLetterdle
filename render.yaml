@@ -1,0 +1,24 @@
+# Render Blueprint: one free web service running the Django ASGI app (WebSockets supported).
+services:
+  - type: web
+    name: cinematic-letterdle
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    startCommand: python manage.py migrate --noinput && daphne -b 0.0.0.0 -p $PORT cinematic_letterdle.asgi:application
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: TRUSTED_PROXY_COUNT
+        value: "1"          # Render adds one proxy hop; used to find the real client IP for rate limits
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: TMDB_API_KEY
+        sync: false        # you enter these in the Render dashboard
+      - key: MONGO_URI
+        sync: false
+      # Optional: free external Postgres so user accounts survive restarts
+      - key: DATABASE_URL
+        sync: false

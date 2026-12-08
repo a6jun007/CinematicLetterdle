@@ -10,75 +10,39 @@
         </div>
 
         <div class="header-controls">
-            <!-- Mode Dropdown Pill -->
-            <div class="control-dropdown" id="dropdown-mode">
-                <button class="pill-btn pill-mode" type="button" onclick="window.toggleDropdown('mode', event)">
-                    <span>{% if state.mode == 'single' %}Free Mode{% elif state.mode == 'coop' %}Co-op{% else %}Versus{% endif %}</span>
-                    <svg class="chevron-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
-                </button>
-                <div class="dropdown-menu hidden" id="menu-mode">
-                    <div class="dropdown-item {% if state.mode == 'single' %}active{% endif %}" onclick="window.changeSetting('mode', 'single')">Free Mode</div>
-                    <div class="dropdown-item {% if state.mode == 'coop' %}active{% endif %}" onclick="window.changeSetting('mode', 'coop')">Co-op Mode</div>
-                    <div class="dropdown-item {% if state.mode == 'versus' %}active{% endif %}" onclick="window.changeSetting('mode', 'versus')">Versus Mode</div>
+            {% if has_opponents %}
+            <!-- Versus / Multiplayer Opponents Progress -->
+            <div id="versus-panel" class="header-opponents">
+                <span class="strip-label">Opponents Progress:</span>
+                <div class="strip-cards">
+                    {% for opp in opponents %}
+                    <div class="strip-card">
+                        <span class="opp-name">{{ opp.name }}</span>
+                        <span class="opp-metric stat-progress">✔ {{ opp.progress }}/{{ target_len }}</span>
+                        <span class="opp-metric stat-mistakes">✖ {{ opp.mistakes }}/{{ max_mistakes }}</span>
+                    </div>
+                    {% endfor %}
                 </div>
             </div>
-
-            <!-- Difficulty Dropdown Pill -->
-            <div class="control-dropdown" id="dropdown-diff">
-                <button class="pill-btn pill-neutral" type="button" onclick="window.toggleDropdown('diff', event)">
-                    <span>{{ settings.difficulty|default:'Easy'|title }}</span>
-                    <svg class="chevron-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
-                </button>
-                <div class="dropdown-menu hidden" id="menu-diff">
-                    <div class="dropdown-item {% if settings.difficulty == 'easy' or not settings.difficulty %}active{% endif %}" onclick="window.changeSetting('difficulty', 'easy')">Easy</div>
-                    <div class="dropdown-item {% if settings.difficulty == 'medium' %}active{% endif %}" onclick="window.changeSetting('difficulty', 'medium')">Medium</div>
-                    <div class="dropdown-item {% if settings.difficulty == 'hard' %}active{% endif %}" onclick="window.changeSetting('difficulty', 'hard')">Hard</div>
-                </div>
-            </div>
-
-            <!-- Language Dropdown Pill -->
-            <div class="control-dropdown" id="dropdown-lang">
-                <button class="pill-btn pill-neutral" type="button" onclick="window.toggleDropdown('lang', event)">
-                    <span>{{ settings.lang_name|default:'English' }}</span>
-                    <svg class="chevron-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
-                </button>
-                <div class="dropdown-menu hidden" id="menu-lang">
-                    <div class="dropdown-item {% if settings.lang == 'en' or not settings.lang %}active{% endif %}" onclick="window.changeSetting('lang', 'en')">English</div>
-                    <div class="dropdown-item {% if settings.lang == 'hi' %}active{% endif %}" onclick="window.changeSetting('lang', 'hi')">Hindi</div>
-                    <div class="dropdown-item {% if settings.lang == 'es' %}active{% endif %}" onclick="window.changeSetting('lang', 'es')">Spanish</div>
-                    <div class="dropdown-item {% if settings.lang == 'ko' %}active{% endif %}" onclick="window.changeSetting('lang', 'ko')">Korean</div>
-                    <div class="dropdown-item {% if settings.lang == 'ja' %}active{% endif %}" onclick="window.changeSetting('lang', 'ja')">Japanese</div>
-                    <div class="dropdown-item {% if settings.lang == 'te' %}active{% endif %}" onclick="window.changeSetting('lang', 'te')">Telugu</div>
-                    <div class="dropdown-item {% if settings.lang == 'ta' %}active{% endif %}" onclick="window.changeSetting('lang', 'ta')">Tamil</div>
-                    <div class="dropdown-item {% if settings.lang == 'ml' %}active{% endif %}" onclick="window.changeSetting('lang', 'ml')">Malayalam</div>
-                </div>
-            </div>
-
-            <!-- Mistakes Pill -->
-            <div class="pill-btn pill-mistakes" title="Allowed mistakes: {{ max_mistakes }}">
-                <svg class="heart-icon" width="14" height="14" viewBox="0 0 24 24" fill="#E11D48" stroke="#E11D48">
-                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-                </svg>
-                <span>Mistakes: <span id="mistake-count">{{ mistakes }}</span>/{{ max_mistakes }}</span>
-            </div>
+            {% endif %}
         </div>
     </header>
 
-    {% if has_opponents %}
-    <!-- Versus / Multiplayer Opponents Bar -->
-    <div id="versus-panel" class="opponents-strip">
-        <span class="strip-label">Opponents Progress:</span>
-        <div class="strip-cards">
-            {% for opp in opponents %}
-            <div class="strip-card">
-                <span class="opp-name">{{ opp.name }}</span>
-                <span class="opp-metric stat-progress">✔ {{ opp.progress }}/{{ target_len }}</span>
-                <span class="opp-metric stat-mistakes">✖ {{ opp.mistakes }}/{{ max_mistakes }}</span>
-            </div>
-            {% endfor %}
+    <!-- Your status: mistakes (+ free-miss badge) -->
+    <div id="status-strip" class="opponents-strip">
+        <!-- Mistakes Pill -->
+        <div class="pill-btn pill-mistakes" title="Allowed mistakes: {{ max_mistakes }}">
+            <svg class="heart-icon" width="14" height="14" viewBox="0 0 24 24" fill="#E11D48" stroke="#E11D48">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+            </svg>
+            <span>Mistakes: <span id="mistake-count">{{ mistakes }}</span>/{{ max_mistakes }}</span>
         </div>
+        {% if free_miss_available %}
+        <div class="pill-btn pill-free-miss" id="free-miss-badge" title="Your first wrong guess doesn't count as a mistake">
+            <span>🛡️ First miss is free</span>
+        </div>
+        {% endif %}
     </div>
-    {% endif %}
 
     <!-- Main Game Stage -->
     <div class="game-stage">
@@ -86,10 +50,9 @@
         <aside class="movie-clue-card">
             <div class="poster-frame">
                 <img id="hint-poster"
-                     src="{{ state.movie.poster }}"
+                     src="{{ poster_src }}"
                      alt="Movie Poster Clue"
                      class="poster-img"
-                     style="filter: blur({{ blur_amount }}px);"
                      onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&q=80';">
             </div>
 
@@ -133,11 +96,21 @@
             <!-- Game Card with Title, Letter Tiles, and 3 Hints -->
             <section class="game-board-card">
                 <div class="card-headline">
-                    <div class="gold-indicator-bar"></div>
-                    <div class="headline-text-group">
-                        <h1 class="headline-title">Guess the Movie</h1>
-                        <p class="headline-subtitle">Click on the letters to reveal the movie title. You have 3 mistakes allowed.</p>
-                    </div>
+                    <div class="card-headline-left">
+                            <div class="gold-indicator-bar"></div>
+                            <div class="headline-text-group">
+                                <h1 class="headline-title">Guess the Movie</h1>
+                                <p class="headline-subtitle">Click on the letters to reveal the movie title. You have 3 mistakes allowed.</p>
+                            </div>
+                        </div>
+
+                        {% if can_reveal_hint %}
+                        <button class="btn-reveal-minimal" id="btn-reveal-hint" type="button" onclick="window.revealHint()">
+                            <span class="reveal-icon">💡</span>
+                            <span>Reveal letter</span>
+                            <span class="hint-cost">&minus;{{ hint_cost }} &middot; {{ hints_left }} left</span>
+                        </button>
+                        {% endif %}
                 </div>
 
                 <!-- Word Board (grouped word tiles) -->
@@ -179,6 +152,8 @@
                             <div class="hint-unlocked-info">
                                 <p><strong>Year:</strong> <span id="hint-card-year">{{ state.movie.year|default:'—' }}</span></p>
                                 <p><strong>Genre:</strong> <span id="hint-card-genre">{{ state.movie.genre|default:'Cinema' }}</span></p>
+                                {% if lead_actor %}<p><strong>Lead:</strong> <span id="hint-lead-actor">{{ lead_actor }}</span></p>{% endif %}
+                                {% if tagline %}<p class="plot-snippet" id="hint-tagline">&ldquo;{{ tagline }}&rdquo;</p>{% endif %}
                             </div>
                         </div>
                     </div>
@@ -202,7 +177,7 @@
                                 <p><strong>Cast:</strong> <span id="hint-cast">{{ state.movie.cast }}</span></p>
                             </div>
                             {% else %}
-                            <span class="hint-body-sub">Key personnel (Director / Cast)</span>
+                            <span class="hint-body-sub">Director / Cast &mdash; unlocks after 1 mistake or 3 correct letters</span>
                             {% endif %}
                         </div>
                     </div>
@@ -225,7 +200,7 @@
                                 <p class="plot-snippet" id="hint-plot">{{ state.movie.plot }}</p>
                             </div>
                             {% else %}
-                            <span class="hint-body-sub">Plot clue</span>
+                            <span class="hint-body-sub">Plot clue &mdash; unlocks after 2 mistakes or 5 correct letters</span>
                             {% endif %}
                         </div>
                     </div>
@@ -262,6 +237,7 @@
 
     <!-- Game Over Modal -->
     <div id="game-over-modal" class="modal {% if not is_game_over %}hidden{% endif %}">
+        {% if is_game_over %}
         <div class="modal-content glass-card result-dialog">
             <h2 id="game-result-title" class="result-heading" style="color: {{ winner_color }};">{{ winner_title }}</h2>
             <p class="movie-reveal-sub">The movie was:</p>
@@ -280,46 +256,70 @@
                 <button class="btn btn-primary" onclick="window.playAgain()">Play Again</button>
             </div>
         </div>
+        {% endif %}
     </div>
 
     <!-- Waiting Lobby Modal -->
     <div id="lobby-overlay" class="modal {% if not is_waiting %}hidden{% endif %}">
         <div class="modal-content glass-card lobby-dialog">
-            <div class="card-headline" style="justify-content: center; margin-bottom: 20px;">
-                <div class="gold-indicator-bar"></div>
-                <h2 class="headline-title" style="font-size: 22px;">Multiplayer Lobby</h2>
-            </div>
-
-            <div class="lobby-field">
-                <label class="lobby-label">Your Name</label>
-                <input type="text" id="lobby-name-input" class="lobby-input"
-                    placeholder="Enter your name" value="{{ local_name }}" oninput="window.setPlayerName(this.value)">
-            </div>
-
-            <div id="lobby-team-selection" class="lobby-field {% if not show_team_selection %}hidden{% endif %}">
-                <label class="lobby-label">Choose Team</label>
-                <div class="btn-row">
-                    <button class="btn btn-secondary team-select-btn {% if local_team == 'team_A' %}active-team{% endif %}" id="btn-team-a"
-                        onclick="window.setTeam('team_A')">Team A</button>
-                    <button class="btn btn-secondary team-select-btn {% if local_team == 'team_B' %}active-team{% endif %}" id="btn-team-b"
-                        onclick="window.setTeam('team_B')">Team B</button>
+            <div class="lobby-head">
+                <div class="lobby-title-group">
+                    <div class="gold-indicator-bar"></div>
+                    <h2 class="headline-title">Multiplayer Lobby</h2>
                 </div>
+                <span class="lobby-count-pill">Players <strong><span id="lobby-player-count">{{ lobby_players|length }}</span>/{{ state.max_players }}</strong></span>
             </div>
 
-            <div class="lobby-field">
-                <label class="lobby-label">Players Connected (<span id="lobby-player-count">{{ lobby_players|length }}</span>):</label>
-                <div id="lobby-players-list" class="lobby-player-list">
-                    {% for p in lobby_players %}
-                    <div class="lobby-player-entry">
-                        <span>{{ p.name }}{{ p.team_display }}</span>
-                        {% if p.is_ready %}<span class="ready-tag">[Ready]</span>{% endif %}
+            <div class="lobby-grid">
+                <!-- Left: room code -->
+                <div class="lobby-panel lobby-code-panel">
+                    <span class="lobby-label">Room code</span>
+                    <div class="room-code-value" id="room-code-value">{{ room_code }}</div>
+                    <div class="lobby-actions">
+                        <button class="btn btn-secondary btn-copy" type="button" onclick="window.copyRoomCode(this)">Copy code</button>
+                        <button class="btn btn-secondary btn-copy" type="button" onclick="window.copyInviteLink(this)">Copy invite link</button>
                     </div>
-                    {% endfor %}
+                    <code id="lobby-invite-link" class="invite-link" title="Invite link"></code>
+                </div>
+
+                <!-- Right: name, team, players -->
+                <div class="lobby-panel">
+                    <span class="lobby-label">Your name</span>
+                    <input type="text" id="lobby-name-input" class="lobby-input"
+                        placeholder="Enter your name" value="{{ local_name }}" oninput="window.setPlayerName(this.value)">
+
+                    <div id="lobby-team-selection" class="lobby-team-row {% if not show_team_selection %}hidden{% endif %}">
+                        <button class="btn btn-secondary team-select-btn {% if local_team == 'team_A' %}active-team{% endif %}" id="btn-team-a"
+                            onclick="window.setTeam('team_A')">Team A</button>
+                        <button class="btn btn-secondary team-select-btn {% if local_team == 'team_B' %}active-team{% endif %}" id="btn-team-b"
+                            onclick="window.setTeam('team_B')">Team B</button>
+                    </div>
+
+                    <span class="lobby-label lobby-label-gap">In the lobby</span>
+                    <div id="lobby-players-list" class="lobby-player-list">
+                        {% for p in lobby_players %}
+                        <div class="lobby-player-entry">
+                            <span>{{ p.name }}{{ p.team_display }}</span>
+                            {% if p.is_ready %}<span class="ready-tag">Ready</span>{% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
                 </div>
             </div>
+
+            <!-- How to join: three steps side by side -->
+            <ol class="join-steps">
+                <li><span class="step-num">1</span><div><strong>Share the code</strong><span>Send <b>{{ room_code }}</b> to your friends.</span></div></li>
+                <li><span class="step-num">2</span><div><strong>Friends join</strong><span>Home page &rarr; <em>Enter Room Code</em> &rarr; Join, or open the invite link.</span></div></li>
+                <li><span class="step-num">3</span><div><strong>Start together</strong><span>When all {{ state.max_players }} players are in, everyone clicks Ready.</span></div></li>
+            </ol>
+
+            <p class="lobby-warning hidden" id="lobby-localhost-warning">
+                You&rsquo;re on <code>localhost</code>, so friends can&rsquo;t open this link from their own devices. Host the game online or share your network address instead.
+            </p>
 
             <button class="btn btn-primary btn-block" id="btn-start-game" onclick="window.startGame(this)" {% if local_ready %}disabled{% endif %}>
-                {% if local_ready %}Waiting for other players...{% else %}Ready & Start Game{% endif %}
+                {% if local_ready %}Waiting for other players...{% else %}Ready &amp; Start Game{% endif %}
             </button>
         </div>
     </div>
