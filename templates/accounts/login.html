@@ -1,0 +1,76 @@
+{% extends "accounts/auth_base.html" %}
+
+{% block title %}Login{% endblock %}
+{% block nav_login_active %}active{% endblock %}
+{% block login_tab %}active{% endblock %}
+
+{% block eyebrow %}Member Access{% endblock %}
+{% block hero_title %}
+  SIGN IN.<br />
+  PROTECT YOUR <span class="accent">STREAK</span>.
+{% endblock %}
+{% block hero_copy %}
+  Track your scores across single-player, free mode, and multiplayer rooms—and claim your spot on the global leaderboard.
+{% endblock %}
+
+{% block card_kicker %}Welcome Back{% endblock %}
+{% block card_title %}Player Login{% endblock %}
+
+{% block form_content %}
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+  <div class="field {% if form.identifier.errors or form.username.errors %}has-error{% endif %}">
+    <label for="id_identifier">Username or Email</label>
+    <input
+      type="text"
+      name="identifier"
+      id="id_identifier"
+      value="{{ form.identifier.value|default_if_none:'' }}"
+      placeholder="Enter username or email"
+      autocomplete="username"
+      autofocus
+      required
+    />
+    {% if form.identifier.errors %}
+      <ul class="field-error">
+        {% for err in form.identifier.errors %}<li>{{ err }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+
+  <div class="field {% if form.password.errors %}has-error{% endif %}">
+    <label for="id_password">Password</label>
+    <div class="input-wrap">
+      <input
+        type="password"
+        name="password"
+        id="id_password"
+        placeholder="Enter password"
+        autocomplete="current-password"
+        class="has-toggle"
+        required
+      />
+      <button type="button" class="toggle-pw" data-toggle-pw="id_password">Show</button>
+    </div>
+    {% if form.password.errors %}
+      <ul class="field-error">
+        {% for err in form.password.errors %}<li>{{ err }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+
+  <div class="form-meta">
+    <label class="remember-wrap">
+      <input type="checkbox" name="remember_me" checked />
+      <span>Remember me</span>
+    </label>
+    <a href="#" class="meta-link">Forgot password?</a>
+  </div>
+
+  <button type="submit" class="btn-primary" data-loading-text="Signing In...">
+    Sign In
+  </button>
+</form>
+{% endblock %}

@@ -11,6 +11,7 @@ import uuid
 from .tmdb import fetch_random_movie, get_era_fallback, GENRES, LANGUAGES
 from . import security
 from .security import ROOM_CODE_RE, PID_RE
+from .scoring import calculate_dynamic_score
 
 ROOMS = {}
 
@@ -249,7 +250,9 @@ class GameConsumer(AsyncWebsocketConsumer):
                 'max_players': self.max_players,
                 'coop_type': self.coop_type,
                 'status': 'playing' if self.mode == 'single' else 'waiting',
+                'started_at': time.monotonic() if self.mode == 'single' else None,
                 'winner': None,
+                'winner_score': None,
                 'connections': 0,
                 'players': {}, # Maps pid -> board_id
                 'player_info': {}, # Maps pid -> {'name': str}
@@ -419,6 +422,11 @@ class GameConsumer(AsyncWebsocketConsumer):
             )
             
         elif action == 'start_game':
+            if all_joined and all_ready:
+                room_state['status'] = 'playing'
+            if room_state.get('started_at') is None:
+                room_state['started_at'] = time.monotonic()
+
             # Toggle ready state
             if self.pid in room_state['player_info']:
                 room_state['player_info'][self.pid]['is_ready'] = True
@@ -493,10 +501,15 @@ class GameConsumer(AsyncWebsocketConsumer):
                 state['guessed_letters'].append(letter)
                 if letter in room_state['target_set']:
                     state['progress'] += 1
+                    state['current_hit_streak'] = state.get('current_hit_streak', 0) + 1
+                    state['max_hit_streak'] = max(
+                        state.get('max_hit_streak', 0),
+                        state['current_hit_streak']
+                    )
+
                     if state['progress'] >= len(room_state['target_set']):
                         room_state['winner'] = board_id
-                        
-                        # Calculate and save score under real username
+
                         winner_name = None
                         user = self.scope.get('user')
                         if user and user.is_authenticated and getattr(user, 'username', None):
@@ -511,22 +524,27 @@ class GameConsumer(AsyncWebsocketConsumer):
                             winner_name = 'Team B'
                         else:
                             winner_name = f"Player {self.pid[-4:]}"
-                        
-                        score = board_score(state)
+
+                        started_at = room_state.get('started_at')
+                        elapsed = (time.monotonic() - started_at) if started_at else 30.0
+
+                        score_data = calculate_dynamic_score(room_state, board_id, state, elapsed)
+                        room_state['winner_score'] = score_data
+                        score = score_data['total']
 
                         from . import mongo
                         try:
                             await sync_to_async(mongo.add_score)(winner_name, score, room_state['mode'])
                         except Exception as e:
-                            # Never let a leaderboard problem block the win screen.
                             print(f"Could not save score: {type(e).__name__}")
                 else:
+                    state['current_hit_streak'] = 0
                     if (room_state['settings'].get('difficulty') in FREE_MISS_DIFFICULTIES
                             and not state['free_miss_used']):
                         state['free_miss_used'] = True   # first wrong guess is free
                     else:
                         state['mistakes'] += 1
-                
+
                 await self.channel_layer.group_send(
                     self.room_group_name,
                     {
@@ -673,8 +691,12 @@ class GameConsumer(AsyncWebsocketConsumer):
             
         local_name = state['player_info'].get(self.pid, {}).get('name', '')
         local_ready = state['player_info'].get(self.pid, {}).get('is_ready', False)
+        winner_score = state.get('winner_score') if state.get('winner') else None
         
         context = {
+            'winner_score': winner_score,
+            'did_local_win': bool(state.get('winner') and state['winner'] == board_id),
+            'current_hit_streak': local_state.get('current_hit_streak', 0) if local_state else 0,
             'room_code': self.room_code,
             'state': state,
             'local_state': local_state,
@@ -721,3 +743,16 @@ class GameConsumer(AsyncWebsocketConsumer):
             'type': 'update',
             'html': html
         }))
+
+def new_board(room_state):
+    starters = list(room_state.get('starter_letters', []))
+    return {
+        'guessed_letters': [],
+        'revealed_letters': starters,   # free letters (starters + paid hints)
+        'mistakes': 0,
+        'progress': len(starters),      # distinct title letters known so far
+        'hints_used': 0,
+        'free_miss_used': False,
+        'current_hit_streak': 0,
+        'max_hit_streak': 0,
+    }

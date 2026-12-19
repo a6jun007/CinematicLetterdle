@@ -1,0 +1,170 @@
+{% extends "accounts/auth_base.html" %}
+
+{% block title %}Register{% endblock %}
+{% block register_tab %}active{% endblock %}
+
+{% block eyebrow %}New Player{% endblock %}
+{% block hero_title %}
+  JOIN THE CAST.<br />
+  CLIMB THE <span class="accent">LEADERBOARD</span>.
+{% endblock %}
+{% block hero_copy %}
+  Create a free account to lock in your screen name, save high scores, and challenge friends in live versus or co-op rooms.
+{% endblock %}
+
+{% block card_kicker %}Create Account{% endblock %}
+{% block card_title %}Player Sign Up{% endblock %}
+
+{% block form_content %}
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+  <div class="field {% if form.username.errors %}has-error{% endif %}">
+    <label for="id_username">Username</label>
+    <input
+      type="text"
+      name="username"
+      id="id_username"
+      value="{{ form.username.value|default_if_none:'' }}"
+      placeholder="Choose a screen name"
+      autocomplete="username"
+      autofocus
+      required
+    />
+    {% if form.username.errors %}
+      <ul class="field-error">
+        {% for err in form.username.errors %}<li>{{ err }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+
+  <div class="field {% if form.email.errors %}has-error{% endif %}">
+    <label for="id_email">Email</label>
+    <input
+      type="email"
+      name="email"
+      id="id_email"
+      value="{{ form.email.value|default_if_none:'' }}"
+      placeholder="you@example.com"
+      autocomplete="email"
+      required
+    />
+    {% if form.email.errors %}
+      <ul class="field-error">
+        {% for err in form.email.errors %}<li>{{ err }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+
+  <div class="field {% if form.password1.errors %}has-error{% endif %}">
+    <label for="id_password1">Password</label>
+    <div class="input-wrap">
+      <input
+        type="password"
+        name="password1"
+        id="id_password1"
+        placeholder="Create a password"
+        autocomplete="new-password"
+        class="has-toggle"
+        required
+      />
+      <button type="button" class="toggle-pw" data-toggle-pw="id_password1">Show</button>
+    </div>
+
+    <div class="strength-meter" aria-live="polite">
+      <div class="strength-bars" id="strengthBars">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <div class="strength-rules">
+        <span id="ruleLen">• 8+ chars</span>
+        <span id="ruleUpper">• Uppercase</span>
+        <span id="ruleNum">• Number</span>
+        <span id="ruleSym">• Symbol</span>
+      </div>
+    </div>
+
+    {% if form.password1.errors %}
+      <ul class="field-error">
+        {% for err in form.password1.errors %}<li>{{ err }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+
+  <div class="field {% if form.password2.errors %}has-error{% endif %}">
+    <label for="id_password2">Confirm Password</label>
+    <div class="input-wrap">
+      <input
+        type="password"
+        name="password2"
+        id="id_password2"
+        placeholder="Re-enter password"
+        autocomplete="new-password"
+        class="has-toggle"
+        required
+      />
+      <button type="button" class="toggle-pw" data-toggle-pw="id_password2">Show</button>
+    </div>
+    <div class="field-hint" id="matchHint"></div>
+    {% if form.password2.errors %}
+      <ul class="field-error">
+        {% for err in form.password2.errors %}<li>{{ err }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+
+  <button type="submit" class="btn-primary" data-loading-text="Creating Account...">
+    Create Account
+  </button>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const pw1 = document.getElementById("id_password1");
+  const pw2 = document.getElementById("id_password2");
+  const bars = document.querySelectorAll("#strengthBars span");
+  const matchHint = document.getElementById("matchHint");
+  const rules = {
+    len: document.getElementById("ruleLen"),
+    upper: document.getElementById("ruleUpper"),
+    num: document.getElementById("ruleNum"),
+    sym: document.getElementById("ruleSym"),
+  };
+  const colors = ["#f87171", "#f59e0b", "#d4ae35", "#34d399"];
+
+  function checkMatch() {
+    if (!pw2.value) {
+      matchHint.textContent = "";
+      matchHint.className = "field-hint";
+      return;
+    }
+    const matched = pw1.value === pw2.value;
+    matchHint.textContent = matched ? "• Passwords match" : "• Passwords do not match";
+    matchHint.className = "field-hint " + (matched ? "ok" : "bad");
+  }
+
+  pw1.addEventListener("input", () => {
+    const val = pw1.value;
+    const checks = {
+      len: val.length >= 8,
+      upper: /[A-Z]/.test(val),
+      num: /\d/.test(val),
+      sym: /[^A-Za-z0-9]/.test(val),
+    };
+
+    let score = 0;
+    Object.entries(checks).forEach(([key, passed]) => {
+      rules[key].classList.toggle("met", passed);
+      if (passed) score++;
+    });
+
+    bars.forEach((bar, i) => {
+      bar.style.background = i < score ? colors[score - 1] : "#262626";
+    });
+    checkMatch();
+  });
+
+  pw2.addEventListener("input", checkMatch);
+</script>
+{% endblock %}

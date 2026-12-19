@@ -18,14 +18,72 @@ def lobby(request):
 def room(request, room_code):
     return render(request, 'game/room.html', {'room_code': room_code.upper()})
 
+VALID_LEADERBOARD_MODES = ('all', 'single', 'versus', 'coop')
+
 def leaderboard(request):
-    top_scores = mongo.get_top_scores(10)
-    for entry in top_scores:
-        name = entry.get('username') or entry.get('name') or 'Player'
+    mode = (request.GET.get('mode') or 'all').strip().lower()
+    if mode not in VALID_LEADERBOARD_MODES:
+        mode = 'all'
+
+    unique_players = request.GET.get('unique') == '1'
+
+    # Pull a slightly larger pool when filtering/deduplicating so top 10 stays accurate
+    raw_scores = mongo.get_top_scores(100 if (mode != 'all' or unique_players) else 10)
+
+    normalized = []
+    for row in raw_scores:
+        name = row.get('username') or row.get('name') or 'Player'
         name = name if isinstance(name, str) else 'Player'
-        entry['username'] = name
-        entry['is_current_user'] = request.user.is_authenticated and (name.lower() == request.user.username.lower())
-    return render(request, 'game/leaderboard.html', {'scores': top_scores})
+        score = row.get('score')
+        if not (isinstance(score, int) and not isinstance(score, bool)):
+            continue
+        row_mode = row.get('mode') if row.get('mode') in ('single', 'versus', 'coop') else 'single'
+        if mode != 'all' and row_mode != mode:
+            continue
+
+        normalized.append({
+            'username': name[:30],
+            'score': score,
+            'mode': row_mode,
+            'difficulty': (row.get('difficulty') or '').lower(),
+            'rank_label': row.get('rank') or '',
+            'elapsed_seconds': row.get('elapsed_seconds'),
+        })
+
+    normalized.sort(key=lambda x: x['score'], reverse=True)
+
+    if unique_players:
+        seen = set()
+        deduped = []
+        for entry in normalized:
+            key = entry['username'].lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            deduped.append(entry)
+        normalized = deduped
+
+    user_best = None
+    current_username = request.user.username.lower() if request.user.is_authenticated else ''
+    if current_username:
+        for idx, entry in enumerate(normalized, start=1):
+            if entry['username'].lower() == current_username:
+                user_best = {'position': idx, **entry}
+                break
+
+    top_scores = normalized[:10]
+    for idx, entry in enumerate(top_scores, start=1):
+        entry['position'] = idx
+        entry['is_current_user'] = bool(
+            current_username and entry['username'].lower() == current_username
+        )
+
+    return render(request, 'game/leaderboard.html', {
+        'scores': top_scores,
+        'active_mode': mode,
+        'unique_players': unique_players,
+        'user_best': user_best,
+    })
 
 def parse_request_data(request):
     if request.content_type == 'application/json':

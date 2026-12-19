@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 logger = logging.getLogger(__name__)
 
 VALID_MODES = ('single', 'versus', 'coop')
+MAX_SCORE = 5000
 
 # Load variables from .env file
 load_dotenv()
@@ -80,7 +81,8 @@ def add_score(username, score, mode='single'):
     # must never be stored or used in a query.
     if not isinstance(username, str) or not (1 <= len(username) <= 30):
         return False
-    if isinstance(score, bool) or not isinstance(score, int) or not (0 <= score <= 1000):
+    if isinstance(score, bool) or not isinstance(score, int) or not (0 <= score <= MAX_SCORE):
+        logger.warning("Rejected out-of-range score %r for %s", score, username)
         return False
     if mode not in VALID_MODES:
         return False
@@ -98,3 +100,30 @@ def add_score(username, score, mode='single'):
     except Exception as e:
         logger.warning("Could not save score for %s: %s", username, type(e).__name__)
         return False
+
+def get_player_stats(username):
+    """Return aggregate leaderboard stats for a logged-in player."""
+    empty = {'best_score': 0, 'games_played': 0, 'avg_score': 0, 'recent_scores': []}
+    if not isinstance(username, str) or not (1 <= len(username) <= 30):
+        return empty
+
+    collection = _get_collection()
+    if collection is None:
+        return empty
+    try:
+        docs = list(collection.find({'username': username}, {'_id': 0}))
+        scores = [
+            d['score'] for d in docs
+            if isinstance(d.get('score'), int) and not isinstance(d.get('score'), bool)
+        ]
+        if not scores:
+            return empty
+        return {
+            'best_score': max(scores),
+            'games_played': len(scores),
+            'avg_score': round(sum(scores) / len(scores)),
+            'recent_scores': docs[-5:][::-1],
+        }
+    except Exception as e:
+        logger.warning("Could not load stats for %s: %s", username, type(e).__name__)
+        return empty

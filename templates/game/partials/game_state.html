@@ -1,4 +1,112 @@
 <div class="game-room-wrapper">
+    <style>
+        .pill-streak {
+            background: rgba(229, 169, 60, 0.14);
+            border: 1px solid rgba(229, 169, 60, 0.45);
+            color: #E5A93C;
+            font-weight: 600;
+        }
+
+        .result-dialog {
+            max-height: 92vh;
+            overflow-y: auto;
+        }
+
+        .score-receipt {
+            margin: 14px 0 18px;
+            padding: 14px 16px;
+            background: rgba(14, 14, 14, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            text-align: left;
+            font-family: 'Space Mono', monospace;
+            font-size: 12px;
+        }
+
+        .score-receipt-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+        }
+
+        .score-rank-group {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .score-rank-label {
+            font-size: 10px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: #9ca3af;
+        }
+
+        .score-rank-name {
+            color: #E5A93C;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .score-total-value {
+            font-family: 'Inter', sans-serif;
+            font-size: 24px;
+            font-weight: 900;
+            color: #f5f5f5;
+            white-space: nowrap;
+        }
+
+        .score-total-value small {
+            font-size: 11px;
+            font-weight: 700;
+            color: #E5A93C;
+            letter-spacing: 0.06em;
+        }
+
+        .score-rows {
+            display: grid;
+            gap: 6px;
+            color: #b5b5b5;
+        }
+
+        .score-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .score-row.highlight-green { color: #34d399; }
+        .score-row.highlight-gold { color: #E5A93C; }
+
+        .score-mult-row {
+            margin-top: 6px;
+            padding-top: 8px;
+            border-top: 1px dashed rgba(255, 255, 255, 0.12);
+            color: #9ca3af;
+            font-size: 11px;
+        }
+
+        .score-loss-banner {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: #9ca3af;
+        }
+
+        .score-loss-banner strong {
+            color: #f87171;
+            font-family: 'Inter', sans-serif;
+            font-size: 16px;
+        }
+    </style>
+
     <!-- Top Bar -->
     <header class="cinematic-header">
         <div class="brand-block">
@@ -28,7 +136,7 @@
         </div>
     </header>
 
-    <!-- Your status: mistakes (+ free-miss badge) -->
+    <!-- Your status: mistakes (+ free-miss & live combo streak badges) -->
     <div id="status-strip" class="opponents-strip">
         <!-- Mistakes Pill -->
         <div class="pill-btn pill-mistakes" title="Allowed mistakes: {{ max_mistakes }}">
@@ -40,6 +148,11 @@
         {% if free_miss_available %}
         <div class="pill-btn pill-free-miss" id="free-miss-badge" title="Your first wrong guess doesn't count as a mistake">
             <span>🛡️ First miss is free</span>
+        </div>
+        {% endif %}
+        {% if current_hit_streak >= 2 and not is_game_over %}
+        <div class="pill-btn pill-streak" id="combo-streak-badge" title="Consecutive correct letters earn a combo bonus">
+            <span>🔥 {{ current_hit_streak }}x Combo</span>
         </div>
         {% endif %}
     </div>
@@ -250,6 +363,69 @@
                 <img src="{{ state.movie.poster }}" alt="{{ state.movie.title }}" class="reveal-poster-img">
             </div>
             {% endif %}
+
+            <!-- Dynamic Score Breakdown -->
+            <div class="score-receipt">
+                {% if winner_score %}
+                <div class="score-receipt-head">
+                    <div class="score-rank-group">
+                        <span class="score-rank-label">{% if did_local_win %}Your Score{% else %}Winning Score{% endif %}</span>
+                        <span class="score-rank-name">{{ winner_score.rank }}</span>
+                    </div>
+                    <div class="score-total-value">
+                        {{ winner_score.total }} <small>PTS</small>
+                    </div>
+                </div>
+
+                <div class="score-rows">
+                    <div class="score-row">
+                        <span>Base Score</span>
+                        <span>+{{ winner_score.breakdown.base }}</span>
+                    </div>
+                    <div class="score-row">
+                        <span>Speed Bonus ({{ winner_score.elapsed_seconds }}s)</span>
+                        <span>+{{ winner_score.breakdown.speed_bonus }}</span>
+                    </div>
+                    <div class="score-row">
+                        <span>Title Complexity</span>
+                        <span>+{{ winner_score.breakdown.complexity_bonus }}</span>
+                    </div>
+
+                    {% if winner_score.breakdown.flawless_bonus %}
+                    <div class="score-row highlight-green">
+                        <span>Clean Solve Bonus</span>
+                        <span>+{{ winner_score.breakdown.flawless_bonus }}</span>
+                    </div>
+                    {% endif %}
+
+                    {% if winner_score.breakdown.combo_bonus %}
+                    <div class="score-row highlight-gold">
+                        <span>Combo ({{ winner_score.breakdown.max_hit_streak }}x streak)</span>
+                        <span>+{{ winner_score.breakdown.combo_bonus }}</span>
+                    </div>
+                    {% endif %}
+
+                    {% if winner_score.breakdown.mode_bonus %}
+                    <div class="score-row highlight-gold">
+                        <span>Mode Bonus</span>
+                        <span>+{{ winner_score.breakdown.mode_bonus }}</span>
+                    </div>
+                    {% endif %}
+
+                    <div class="score-row score-mult-row">
+                        <span>Multipliers</span>
+                        <span>
+                            {{ winner_score.breakdown.difficulty_mult }}x Diff{% if winner_score.breakdown.obscurity_mult != 1.0 %} &middot; {{ winner_score.breakdown.obscurity_mult }}x Rarity{% endif %}{% if winner_score.breakdown.filter_mult != 1.0 %} &middot; {{ winner_score.breakdown.filter_mult }}x Filter{% endif %}
+                        </span>
+                    </div>
+                </div>
+                {% else %}
+                <div class="score-loss-banner">
+                    <span>Left on the Cutting Room Floor</span>
+                    <strong>0 PTS</strong>
+                </div>
+                {% endif %}
+            </div>
 
             <div class="btn-row modal-actions">
                 <a href="/" class="btn btn-secondary">Exit to Home</a>

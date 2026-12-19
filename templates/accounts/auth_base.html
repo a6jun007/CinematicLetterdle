@@ -1,0 +1,584 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Account{% endblock %} • Cinematic Letterdle</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0d0d0d;
+      --surface: #151515;
+      --surface-hover: #1c1c1c;
+      --border: #2a2a2a;
+      --border-strong: #3a3a3a;
+      --gold: #d4ae35;
+      --gold-hover: #e1bd46;
+      --gold-soft: rgba(212, 174, 53, 0.14);
+      --tile-white: #f2f2f2;
+      --text: #f5f5f5;
+      --text-secondary: #b5b5b5;
+      --text-muted: #757575;
+      --danger: #f87171;
+      --danger-bg: rgba(248, 113, 113, 0.1);
+      --success: #34d399;
+      --success-bg: rgba(52, 211, 153, 0.1);
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--bg);
+      background-image: radial-gradient(
+        ellipse 58% 36% at 50% 0%,
+        rgba(148, 134, 42, 0.24) 0%,
+        rgba(148, 134, 42, 0.08) 42%,
+        transparent 75%
+      );
+      color: var(--text);
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Bar */
+    .topbar {
+      width: 100%;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 26px 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .nav-back,
+    .nav-links a {
+      font-family: "Space Mono", monospace;
+      font-size: 0.78rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      text-decoration: none;
+      transition: color 0.18s ease;
+    }
+
+    .nav-back { color: var(--text-secondary); }
+    .nav-back:hover { color: var(--gold); }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .nav-links a { color: var(--text); }
+    .nav-links a:hover,
+    .nav-links a.active { color: var(--gold); }
+
+    /* Split Layout */
+    .page-shell {
+      flex: 1;
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px 40px 64px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      align-items: center;
+      gap: 64px;
+    }
+
+    /* Left Brand Column */
+    .hero-side {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .tile-logo {
+      display: inline-flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 44px;
+      text-decoration: none;
+    }
+
+    .tile-row { display: flex; gap: 5px; }
+
+    .tile {
+      width: 24px;
+      height: 24px;
+      border-radius: 3px;
+      display: grid;
+      place-items: center;
+      font-family: "Space Mono", monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #111111;
+      user-select: none;
+    }
+
+    .tile.gold { background-color: var(--gold); }
+    .tile.white { background-color: var(--tile-white); }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: "Space Mono", monospace;
+      font-size: 0.74rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 16px;
+    }
+
+    .eyebrow-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 8px rgba(212, 174, 53, 0.7);
+    }
+
+    .hero-title {
+      font-size: clamp(2.1rem, 3.8vw, 3.35rem);
+      font-weight: 900;
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+
+    .hero-title .accent { color: var(--gold); }
+
+    .hero-copy {
+      max-width: 440px;
+      font-size: 0.96rem;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      margin-bottom: 28px;
+    }
+
+    .perks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .perk-pill {
+      font-family: "Space Mono", monospace;
+      font-size: 0.7rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 6px;
+    }
+
+    /* Auth Card */
+    .auth-card {
+      width: 100%;
+      max-width: 430px;
+      justify-self: end;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 32px 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .card-header { margin-bottom: 22px; }
+
+    .card-kicker {
+      font-family: "Space Mono", monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+
+    .card-title {
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      text-transform: uppercase;
+    }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+
+    .mode-switch a {
+      text-align: center;
+      text-decoration: none;
+      padding: 10px 12px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: #101010;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      transition: all 0.18s ease;
+    }
+
+    .mode-switch a:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .mode-switch a.active {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    /* Alerts */
+    .alert {
+      background: var(--danger-bg);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      color: #fecaca;
+      border-radius: var(--radius);
+      padding: 11px 13px;
+      font-size: 0.85rem;
+      line-height: 1.45;
+      margin-bottom: 18px;
+    }
+
+    .alert.success {
+      background: var(--success-bg);
+      border-color: rgba(52, 211, 153, 0.35);
+      color: #a7f3d0;
+    }
+
+    /* Form Controls */
+    .field { margin-bottom: 16px; }
+
+    .field label {
+      display: block;
+      font-family: "Space Mono", monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .field input[type="text"],
+    .field input[type="email"],
+    .field input[type="password"] {
+      width: 100%;
+      height: 48px;
+      padding: 0 14px;
+      background: #101010;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: "Inter", sans-serif;
+      font-size: 0.94rem;
+      outline: none;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .field input::placeholder {
+      font-family: "Space Mono", monospace;
+      font-size: 0.76rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .field input.has-toggle { padding-right: 64px; }
+
+    .field input:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px rgba(212, 174, 53, 0.15);
+    }
+
+    .field.has-error input { border-color: var(--danger); }
+
+    .field-error {
+      margin-top: 6px;
+      font-size: 0.8rem;
+      color: var(--danger);
+      list-style: none;
+    }
+
+    .field-hint {
+      margin-top: 6px;
+      font-family: "Space Mono", monospace;
+      font-size: 0.7rem;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .field-hint.ok { color: var(--success); }
+    .field-hint.bad { color: var(--danger); }
+
+    .toggle-pw {
+      position: absolute;
+      right: 10px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-family: "Space Mono", monospace;
+      font-size: 0.7rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      padding: 6px 8px;
+      transition: color 0.18s ease;
+    }
+
+    .toggle-pw:hover { color: var(--gold); }
+
+    .form-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 4px 0 22px;
+      font-size: 0.83rem;
+      color: var(--text-secondary);
+    }
+
+    .remember-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .remember-wrap input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--gold);
+      cursor: pointer;
+    }
+
+    .meta-link {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.82rem;
+      transition: color 0.18s ease;
+    }
+
+    .meta-link:hover { color: var(--gold); }
+
+    /* Password Strength Meter */
+    .strength-meter { margin-top: 9px; }
+
+    .strength-bars {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin-bottom: 7px;
+    }
+
+    .strength-bars span {
+      height: 4px;
+      border-radius: 2px;
+      background: #262626;
+      transition: background 0.2s ease;
+    }
+
+    .strength-rules {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 10px;
+      font-family: "Space Mono", monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .strength-rules span.met { color: var(--gold); }
+
+    /* Buttons */
+    .btn-primary {
+      width: 100%;
+      height: 50px;
+      border: none;
+      border-radius: var(--radius);
+      background: var(--gold);
+      color: #111111;
+      font-family: "Inter", sans-serif;
+      font-size: 0.92rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.18s ease, transform 0.1s ease;
+    }
+
+    .btn-primary:hover { background: var(--gold-hover); }
+    .btn-primary:active { transform: translateY(1px); }
+    .btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 20px 0 16px;
+      font-family: "Space Mono", monospace;
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .divider::before,
+    .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .btn-secondary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 46px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: #101010;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    @media (max-width: 900px) {
+      .topbar { padding: 20px 24px; }
+      .page-shell {
+        grid-template-columns: 1fr;
+        gap: 32px;
+        padding: 12px 24px 48px;
+      }
+      .tile-logo { margin-bottom: 24px; }
+      .hero-copy { margin-bottom: 16px; }
+      .auth-card { justify-self: stretch; max-width: 100%; }
+    }
+  </style>
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="nav-back">← Back to Home</a>
+    <nav class="nav-links">
+      <a href="/leaderboard/">Leaderboard</a>
+      <a href="{% url 'accounts:login' %}" class="{% block nav_login_active %}{% endblock %}">Login</a>
+    </nav>
+  </header>
+
+  <main class="page-shell">
+    <section class="hero-side">
+      <a href="/" style="display: inline-block; margin-bottom: 36px;">
+  <img src="{% static 'images/logoo.png' %}" alt="Cinematic Letterdle" style="height: 78px; width: auto;">
+</a>
+
+      <div class="eyebrow">
+        <span class="eyebrow-dot"></span>
+        <span>{% block eyebrow %}Member Access{% endblock %}</span>
+      </div>
+
+      <h1 class="hero-title">{% block hero_title %}{% endblock %}</h1>
+      <p class="hero-copy">{% block hero_copy %}{% endblock %}</p>
+
+      <div class="perks">
+        <span class="perk-pill">Leaderboard Rank</span>
+        <span class="perk-pill">Win Streaks</span>
+        <span class="perk-pill">Room History</span>
+      </div>
+    </section>
+
+    <section class="auth-card">
+      <div class="card-header">
+        <div class="card-kicker">{% block card_kicker %}{% endblock %}</div>
+        <h2 class="card-title">{% block card_title %}{% endblock %}</h2>
+      </div>
+
+      <div class="mode-switch">
+        <a href="{% url 'accounts:login' %}" class="{% block login_tab %}{% endblock %}">Login</a>
+        <a href="{% url 'accounts:register' %}" class="{% block register_tab %}{% endblock %}">Register</a>
+      </div>
+
+      {% if messages %}
+        {% for message in messages %}
+          <div class="alert {% if 'success' in message.tags %}success{% endif %}" role="alert">
+            {{ message }}
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      {% if error %}
+        <div class="alert" role="alert">{{ error }}</div>
+      {% endif %}
+
+      {% if form.non_field_errors %}
+        <div class="alert" role="alert">
+          {% for err in form.non_field_errors %}{{ err }}{% endfor %}
+        </div>
+      {% endif %}
+
+      {% block form_content %}{% endblock %}
+
+      <div class="divider">or</div>
+      <a href="/" class="btn-secondary">Play as Guest</a>
+    </section>
+  </main>
+
+  <script>
+    // Show / Hide password toggles
+    document.querySelectorAll("[data-toggle-pw]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const input = document.getElementById(btn.dataset.togglePw);
+        if (!input) return;
+        const hidden = input.type === "password";
+        input.type = hidden ? "text" : "password";
+        btn.textContent = hidden ? "Hide" : "Show";
+      });
+    });
+
+    // Double-submit protection
+    document.querySelectorAll("form").forEach((form) => {
+      form.addEventListener("submit", () => {
+        const btn = form.querySelector('button[type="submit"]');
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = btn.dataset.loadingText || "Please wait...";
+        }
+      });
+    });
+  </script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

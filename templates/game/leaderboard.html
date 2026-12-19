@@ -2,42 +2,273 @@
 {% load static %}
 
 {% block content %}
-<div class="eyebrow"><span class="dot"></span>HALL OF FAME</div>
-<h1 style="margin-bottom: 2rem;">Global <br><span>Leaderboard</span></h1>
+<style>
+  .lb-shell {
+    width: 100%;
+    max-width: 920px;
+    margin: 0 auto;
+    text-align: left;
+  }
 
-<div class="glass-panel" style="max-width: 650px; margin: 0 auto; text-align: left;">
-    {% if scores %}
-        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255, 255, 255, 0.15); padding-bottom: 12px; margin-bottom: 12px; font-weight: bold; color: var(--amber); font-family: 'Space Mono', monospace; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;">
-            <div style="flex: 1;">Rank</div>
-            <div style="flex: 3;">Player</div>
-            <div style="flex: 2; text-align: center;">Mode</div>
-            <div style="flex: 1.2; text-align: right;">Score</div>
+  .lb-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+  }
+
+  .lb-title {
+    font-family: 'Outfit', 'Inter', sans-serif;
+    font-size: clamp(2rem, 4vw, 2.8rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+    margin: 6px 0 0;
+  }
+
+  .lb-title span { color: #d4ae35; }
+
+  .lb-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+  }
+
+  .filter-pills {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .pill-link {
+    text-decoration: none;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid #2a2a2a;
+    background: #151515;
+    color: #b5b5b5;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    transition: all 0.16s ease;
+  }
+
+  .pill-link:hover {
+    border-color: #3d3d3d;
+    color: #f5f5f5;
+  }
+
+  .pill-link.active {
+    background: rgba(212, 174, 53, 0.15);
+    border-color: #d4ae35;
+    color: #d4ae35;
+  }
+
+  .podium-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+
+  .podium-card {
+    background: #151515;
+    border: 1px solid #2a2a2a;
+    border-radius: 12px;
+    padding: 18px;
+  }
+
+  .podium-card.pos-1 { border-color: rgba(212, 174, 53, 0.7); }
+  .podium-card.pos-2 { border-color: rgba(203, 213, 225, 0.45); }
+  .podium-card.pos-3 { border-color: rgba(217, 119, 6, 0.45); }
+
+  .podium-medal {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #d4ae35;
+    margin-bottom: 8px;
+  }
+
+  .podium-name {
+    font-size: 18px;
+    font-weight: 700;
+    color: #f5f5f5;
+    margin-bottom: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .podium-score {
+    font-family: 'Space Mono', monospace;
+    font-size: 20px;
+    font-weight: 700;
+    color: #d4ae35;
+  }
+
+  .lb-table-wrap {
+    background: #151515;
+    border: 1px solid #2a2a2a;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .lb-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .lb-table th,
+  .lb-table td {
+    padding: 14px 18px;
+    border-bottom: 1px solid #232323;
+    font-size: 14px;
+  }
+
+  .lb-table th {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #8a8a8a;
+    background: #111111;
+    text-align: left;
+  }
+
+  .lb-table tr:last-child td { border-bottom: none; }
+
+  .lb-table tr.is-you {
+    background: rgba(212, 174, 53, 0.1);
+  }
+
+  .you-tag {
+    margin-left: 8px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(212, 174, 53, 0.2);
+    color: #d4ae35;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+  }
+
+  .mode-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: #1f1f1f;
+    color: #cfcfcf;
+    border: 1px solid #2f2f2f;
+  }
+
+  .score-col {
+    text-align: right !important;
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    color: #d4ae35;
+  }
+
+  .user-best-bar {
+    margin-top: 16px;
+    padding: 14px 18px;
+    border-radius: 10px;
+    background: rgba(212, 174, 53, 0.08);
+    border: 1px solid rgba(212, 174, 53, 0.35);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+  }
+
+  @media (max-width: 720px) {
+    .podium-grid { grid-template-columns: 1fr; }
+    .lb-table th:nth-child(3),
+    .lb-table td:nth-child(3) { display: none; }
+  }
+</style>
+
+<div class="lb-shell">
+  <div class="lb-header">
+    <div>
+      <div class="eyebrow"><span class="dot"></span>GLOBAL STANDINGS</div>
+      <h1 class="lb-title">Top <span>Scores</span></h1>
+    </div>
+    <a href="/" class="btn btn-secondary">Back to Game</a>
+  </div>
+
+  <div class="lb-controls">
+    <div class="filter-pills">
+      <a href="?mode=all{% if unique_players %}&unique=1{% endif %}" class="pill-link {% if active_mode == 'all' %}active{% endif %}">All</a>
+      <a href="?mode=single{% if unique_players %}&unique=1{% endif %}" class="pill-link {% if active_mode == 'single' %}active{% endif %}">Single</a>
+      <a href="?mode=versus{% if unique_players %}&unique=1{% endif %}" class="pill-link {% if active_mode == 'versus' %}active{% endif %}">Versus</a>
+      <a href="?mode=coop{% if unique_players %}&unique=1{% endif %}" class="pill-link {% if active_mode == 'coop' %}active{% endif %}">Co-op</a>
+    </div>
+
+    <a href="?mode={{ active_mode }}{% if not unique_players %}&unique=1{% endif %}" class="pill-link {% if unique_players %}active{% endif %}">
+      {% if unique_players %}✓ Best per Player{% else %}Best per Player{% endif %}
+    </a>
+  </div>
+
+  {% if scores %}
+    <div class="podium-grid">
+      {% for entry in scores|slice:":3" %}
+      <div class="podium-card pos-{{ entry.position }}">
+        <div class="podium-medal">
+          {% if entry.position == 1 %}#1 Gold Reel{% elif entry.position == 2 %}#2 Silver Reel{% else %}#3 Bronze Reel{% endif %}
         </div>
-        {% for entry in scores %}
-            <div style="display: flex; justify-content: space-between; padding: 12px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-family: 'Space Mono', monospace; align-items: center; {% if entry.is_current_user %}background: rgba(201, 162, 39, 0.1); border-radius: 8px; border: 1px solid rgba(201, 162, 39, 0.35); margin: 4px 0;{% endif %}">
-                <div style="flex: 1; color: var(--amber); font-weight: bold;">
-                    {% if forloop.counter == 1 %}🥇 #1
-                    {% elif forloop.counter == 2 %}🥈 #2
-                    {% elif forloop.counter == 3 %}🥉 #3
-                    {% else %}#{{ forloop.counter }}
-                    {% endif %}
-                </div>
-                <div style="flex: 3; font-weight: 600; color: var(--chalk); display: flex; align-items: center; gap: 8px;">
-                    <span style="letter-spacing: 0.02em;">{{ entry.username }}</span>
-                    {% if entry.is_current_user %}
-                    <span style="font-size: 9px; background: var(--amber); color: #0F0F0F; padding: 2px 6px; border-radius: 4px; font-weight: 800; letter-spacing: 0.05em;">YOU</span>
-                    {% endif %}
-                </div>
-                <div style="flex: 2; text-align: center; color: var(--chalk-dim); opacity: 0.8; font-size: 13px;">{{ entry.mode|title }}</div>
-                <div style="flex: 1.2; text-align: right; font-weight: bold; color: var(--amber); font-size: 15px;">{{ entry.score }}</div>
-            </div>
-        {% endfor %}
-    {% else %}
-        <p style="text-align: center; color: rgba(255, 255, 255, 0.5); padding: 40px 0; font-family: 'Inter', sans-serif;">No scores recorded yet.<br>Be the first to claim the top spot!</p>
-    {% endif %}
-</div>
+        <div class="podium-name">{{ entry.username }}</div>
+        <div class="podium-score">{{ entry.score }} PTS</div>
+      </div>
+      {% endfor %}
+    </div>
 
-<div class="actions" style="margin-top: 30px;">
-    <a href="{% url 'lobby' %}" class="btn btn-secondary" style="text-decoration: none; display: inline-block;">Back to Home</a>
+    <div class="lb-table-wrap">
+      <table class="lb-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Player</th>
+            <th>Mode</th>
+            <th class="score-col">Score</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for entry in scores %}
+          <tr class="{% if entry.is_current_user %}is-you{% endif %}">
+            <td>{{ entry.position }}</td>
+            <td>
+              {{ entry.username }}
+              {% if entry.is_current_user %}<span class="you-tag">You</span>{% endif %}
+            </td>
+            <td><span class="mode-badge">{{ entry.mode }}</span></td>
+            <td class="score-col">{{ entry.score }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="lb-table-wrap" style="padding: 36px; text-align: center; color: #9ca3af;">
+      No scores recorded for this filter yet. Play a round to claim #1.
+    </div>
+  {% endif %}
+
+  {% if user_best %}
+  <div class="user-best-bar">
+    <span>Your Best (#{{ user_best.position }} in {{ active_mode }})</span>
+    <strong style="color: #d4ae35;">{{ user_best.score }} PTS</strong>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}
